@@ -25,6 +25,10 @@ unsigned client_test_lines;
  * to the lines that fit (the core centres the canvas: the UI shorter, clipped by nothing; logged).
  * A fixed 2,048-pixel row (0.12's first try) left a 1280x720 mode 450 lines: no UI at all. */
 #define MIN_FB     (2u * 720u * 2u * 480u)            /* two pages of the smallest raster: 720x480's fb */
+/* (SAM fork) a smaller framebuffer -- Main's fb_terminal=2 sizes it for a 15 kHz console, 640 x 240
+ * (614,400 bytes) -- no longer stops the player: the UI is drawn to the lines that fit, and with
+ * fewer than MIN_UI_LINES it is not drawn at all (the video plays, the overlay stays hidden). */
+#define MIN_UI_LINES 120u
 /* the safe area (2026-10-06: text cut off on a CRT): on an SD raster (at most 576 lines -- the analog
  * rasters, Interlaced or Progressive, and an SD picture's native one, which a TV overscans too) every
  * screen keeps inside TITLE-safe, 10 % of the width and of the lines in from each edge (SMPTE RP 27.3;
@@ -466,6 +470,11 @@ void ui_draw(struct ui *u, unsigned w, unsigned lines, double aspect)
     unsigned stride = (w + 3u) & ~3u;                /* 4444: a row a multiple of 8 bytes */
     size_t fit = u->fb.len / ((size_t)2u * stride * 2u);
     if (fit > H264RING_OVL_MAX_H) fit = H264RING_OVL_MAX_H;
+    if (fit < MIN_UI_LINES) {                        /* (SAM fork) too small for any UI: none */
+        if (u->shown) { int g = h264ring_overlay_hide(u->r); if (g > 0) u->pending_gen = g; u->shown = 0; }
+        u->dirty = 0;
+        return;
+    }
     if (lines > fit) {                               /* taller than two pages fit: shorter, centred by the core */
         if (stride != u->stride || (unsigned)fit != u->lines)
             fprintf(stderr, "ui: the framebuffer (%u bytes, Main's HDMI mode) holds two pages of %u x %u: "
@@ -684,13 +693,14 @@ int ui_open(struct ui **pu, h264ring *r, const char *fontdir)
     int rc = h264ring_fb_map(&u->fb);
 #endif
     /* the pages are laid out for each raster (ui_draw); here only: two of the smallest raster fit */
-    if (rc || u->fb.len < MIN_FB) {
-        if (rc) fprintf(stderr, "ui: the framebuffer: %s\n", strerror(-rc));
-        else fprintf(stderr, "ui: the framebuffer: too small (%u bytes, Main's HDMI mode; %u needed)\n",
-                     (unsigned)u->fb.len, MIN_FB);
+    if (rc) {
+        fprintf(stderr, "ui: the framebuffer: %s\n", strerror(-rc));
         ui_close(u);
-        return rc ? rc : -ENOSPC;
+        return rc;
     }
+    if (u->fb.len < MIN_FB)                          /* (SAM fork) play on, with a smaller UI or none */
+        fprintf(stderr, "ui: the framebuffer is small (%u bytes, Main's mode; %u for the full UI): "
+                "the UI is drawn smaller or not at all\n", (unsigned)u->fb.len, MIN_FB);
     u->mapped = 1;
     u->lines = 0;
     u->act_ms = now_ms();

@@ -399,7 +399,7 @@ static void start_file(struct app *a, unsigned k)
     load_ext_subs(a);
     open_stream(a, 0, 0);
     show_now(a);
-    ui_panel(a->ui, PANEL_MS);
+    if (!a->quit_after) ui_panel(a->ui, PANEL_MS);   /* SAM fork: `play FILE` starts with no info panel */
 }
 
 /* the next / previous file in the folder (step +1 / -1); past either end: the list */

@@ -1,4 +1,4 @@
-# The MiSTer SAM fork: the player on a small framebuffer
+# The MiSTer SAM fork: the player on a small framebuffer, no info panel in `play`
 
 This fork (`mrchrisster/MiSTer_h264_decoder`) carries one change for MiSTer SAM's
 commercials, which run `h264player play FILE`.
@@ -18,6 +18,9 @@ playing, even in `play FILE` mode where nothing is shown but the video.
 - `ui_draw()` already drew to the lines that fit (two pages of the raster's width); with
   fewer than `MIN_UI_LINES` (120) it now draws nothing and keeps the overlay hidden, so the
   video plays with no UI rather than none at all.
+- `play FILE` starts the video with no info panel (`clients/player/src/main.c`
+  `start_file`): SAM's commercials showed the file name for a few seconds. The panel
+  still opens on a button press, as before.
 - The core, the interface and every other client are unchanged.
 
 ## Building
